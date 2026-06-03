@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spaans Luisteren</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #f5f4f0; color: #1a1a1a; min-height: 100vh; }
+  .container { max-width: 480px; margin: 0 auto; padding: 1.5rem; }
+  h1 { font-size: 22px; font-weight: 600; margin-bottom: 4px; }
+  .sub { font-size: 13px; color: #888; margin-bottom: 1.5rem; }
+
+  .mode-row { display: flex; gap: 8px; margin-bottom: 1.2rem; }
+  .mode-btn { flex: 1; padding: 10px; border-radius: 10px; border: 1.5px solid #ccc; background: #fff; font-size: 13px; cursor: pointer; text-align: center; transition: all 0.15s; }
+  .mode-btn.active { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+
+  .filter-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 1.2rem; }
+  .chip { font-size: 12px; padding: 5px 12px; border-radius: 20px; border: 1px solid #ccc; background: #fff; color: #555; cursor: pointer; transition: all 0.15s; }
+  .chip.active { background: #1a1a1a; color: #fff; border-color: #1a1a1a; }
+
+  .card { background: #fff; border-radius: 16px; border: 1px solid #ddd; padding: 2rem 1.5rem; text-align: center; margin-bottom: 1rem; min-height: 200px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .card-tag { font-size: 11px; background: #f0f0f0; color: #666; padding: 3px 10px; border-radius: 20px; margin-bottom: 16px; }
+  .card-word { font-size: 28px; font-weight: 500; margin-bottom: 6px; }
+  .card-lang { font-size: 12px; color: #aaa; margin-bottom: 16px; }
+  .card-translation { font-size: 20px; color: #1D9E75; font-weight: 500; margin-top: 8px; opacity: 0; transition: opacity 0.4s; }
+  .card-translation.visible { opacity: 1; }
+  .speaking-indicator { font-size: 13px; color: #1D5C8A; margin-top: 10px; min-height: 20px; }
+
+  .controls { display: flex; flex-direction: column; gap: 10px; margin-bottom: 1rem; }
+  .btn-play { width: 100%; padding: 14px; border-radius: 12px; border: none; background: #1D5C8A; color: #fff; font-size: 16px; font-weight: 500; cursor: pointer; transition: background 0.15s; }
+  .btn-play:hover { background: #174a6e; }
+  .btn-play:disabled { background: #aaa; cursor: default; }
+  .btn-row { display: flex; gap: 8px; }
+  .btn-sec { flex: 1; padding: 11px; border-radius: 10px; border: 1px solid #ccc; background: #fff; font-size: 14px; cursor: pointer; transition: background 0.15s; }
+  .btn-sec:hover { background: #f0f0f0; }
+  .btn-sec.stop { border-color: #D85A30; color: #993C1D; }
+  .btn-sec.stop:hover { background: #FAECE7; }
+
+  .progress-bar { height: 4px; background: #ddd; border-radius: 4px; margin-bottom: 1rem; }
+  .progress-fill { height: 100%; background: #1D9E75; border-radius: 4px; transition: width 0.4s; width: 0%; }
+  .stat-row { display: flex; justify-content: space-between; font-size: 12px; color: #888; margin-bottom: 1rem; }
+
+  .speed-row { display: flex; align-items: center; gap: 10px; margin-bottom: 1.2rem; font-size: 13px; color: #555; }
+  .speed-row input { flex: 1; }
+
+  .warning { background: #FFF8E1; border: 1px solid #FFD54F; border-radius: 10px; padding: 10px 14px; font-size: 12px; color: #795548; margin-bottom: 1rem; display: none; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🎧 Spaans Luisteren</h1>
+  <p class="sub">Luister en leer — ideaal voor de luistertoets</p>
+
+  <div class="warning" id="warning">⚠️ Spraak niet beschikbaar in deze browser. Probeer Chrome of Safari.</div>
+
+  <div class="mode-row">
+    <button class="mode-btn active" id="btn-es-nl" onclick="setMode('es-nl')">🇪🇸 Spaans → 🇳🇱 Nederlands</button>
+    <button class="mode-btn" id="btn-nl-es" onclick="setMode('nl-es')">🇳🇱 Nederlands → 🇪🇸 Spaans</button>
+  </div>
+
+  <div class="filter-row">
+    <button class="chip active" onclick="setFilter('all')">Alle</button>
+    <button class="chip" onclick="setFilter('6.1')">6.1</button>
+    <button class="chip" onclick="setFilter('6.2')">6.2</button>
+    <button class="chip" onclick="setFilter('6.3')">6.3</button>
+    <button class="chip" onclick="setFilter('5.1')">5.1</button>
+    <button class="chip" onclick="setFilter('5.2')">5.2</button>
+    <button class="chip" onclick="setFilter('5.3')">5.3</button>
+  </div>
+
+  <div class="speed-row">
+    🐢 <input type="range" id="speed" min="0.6" max="1.2" step="0.1" value="0.9" oninput="updateSpeed()"> 🐇
+    <span id="speed-label">normaal</span>
+  </div>
+
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+  <div class="stat-row">
+    <span id="stat">Kaart 1 van 0</span>
+    <span id="stat2"></span>
+  </div>
+
+  <div class="card" id="card">
+    <div class="card-tag" id="card-tag">—</div>
+    <div class="card-word" id="card-word">Druk op Afspelen</div>
+    <div class="card-lang" id="card-lang"></div>
+    <div class="card-translation" id="card-trans"></div>
+    <div class="speaking-indicator" id="speaking"></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn-play" id="btn-start" onclick="startAll()">▶ Afspelen — alle woordjes</button>
+    <div class="btn-row">
+      <button class="btn-sec" onclick="prevCard()">← Vorige</button>
+      <button class="btn-sec" onclick="speakCurrent()">🔊 Herhaal</button>
+      <button class="btn-sec" onclick="nextCard()">Volgende →</button>
+    </div>
+    <button class="btn-sec stop" id="btn-stop" onclick="stopAll()" style="display:none">⏹ Stop</button>
+  </div>
+</div>
+
+<script>
+const ALL_WORDS = [
+  {nl:"het verjaardagsfeest",es:"la fiesta de cumpleaños",cat:"6.1"},
+  {nl:"het plan",es:"el plan",cat:"6.1"},
+  {nl:"de bioscoop",es:"el cine",cat:"6.1"},
+  {nl:"het concert",es:"el concierto",cat:"6.1"},
+  {nl:"het café",es:"el bar",cat:"6.1"},
+  {nl:"de discotheek",es:"la discoteca",cat:"6.1"},
+  {nl:"(de) morgen",es:"(la) mañana",cat:"6.1"},
+  {nl:"de spannende film",es:"la película de misterio/intriga",cat:"6.1"},
+  {nl:"de horrorfilm",es:"la película de miedo",cat:"6.1"},
+  {nl:"de fantasyfilm",es:"la película de fantasía",cat:"6.1"},
+  {nl:"de cd",es:"el disco",cat:"6.1"},
+  {nl:"de pop-/rockgroep",es:"el grupo de música rock/pop",cat:"6.1"},
+  {nl:"het entreebewijs",es:"la entrada",cat:"6.1"},
+  {nl:"het seizoen",es:"la temporada",cat:"6.1"},
+  {nl:"de aflevering",es:"el episodio",cat:"6.1"},
+  {nl:"de acteur",es:"el actor",cat:"6.1"},
+  {nl:"de actrice",es:"la actriz",cat:"6.1"},
+  {nl:"de zanger / de zangeres",es:"el/la cantante",cat:"6.1"},
+  {nl:"het geluk",es:"la suerte",cat:"6.1"},
+  {nl:"het cadeau",es:"el regalo",cat:"6.1"},
+  {nl:"de gitaar",es:"la guitarra",cat:"6.1"},
+  {nl:"nog niet",es:"todavía no",cat:"6.1"},
+  {nl:"gefeliciteerd",es:"¡feliz cumple!",cat:"6.1"},
+  {nl:"afgesproken",es:"de acuerdo",cat:"6.1"},
+  {nl:"zin hebben om",es:"apetecer",cat:"6.1"},
+  {nl:"iets leuks doen",es:"hacer algo divertido",cat:"6.1"},
+  {nl:"afspreken",es:"quedar",cat:"6.1"},
+  {nl:"cadeau doen",es:"regalar",cat:"6.1"},
+  {nl:"dansen",es:"bailar",cat:"6.1"},
+  {nl:"repeteren",es:"ensayar",cat:"6.1"},
+  {nl:"geven",es:"dar",cat:"6.1"},
+  {nl:"uitnodigen (voor)",es:"invitar a",cat:"6.1"},
+  {nl:"geen dank",es:"de nada",cat:"6.1"},
+  {nl:"maak je geen zorgen",es:"no te preocupes",cat:"6.1"},
+  {nl:"zingen",es:"cantar",cat:"6.2"},
+  {nl:"spelen (muziekinstrument)",es:"tocar",cat:"6.2"},
+  {nl:"uit Zuid-Amerika",es:"latino/-a",cat:"6.2"},
+  {nl:"de jeugd",es:"la infancia",cat:"6.2"},
+  {nl:"de puberteit",es:"la adolescencia",cat:"6.2"},
+  {nl:"het gezinsleven",es:"la vida en familia",cat:"6.2"},
+  {nl:"het goede doel",es:"la buena causa",cat:"6.2"},
+  {nl:"de versie",es:"la versión",cat:"6.2"},
+  {nl:"de carrière",es:"la carrera",cat:"6.2"},
+  {nl:"het succes",es:"el éxito",cat:"6.2"},
+  {nl:"de artiest/artieste",es:"el/la artista",cat:"6.2"},
+  {nl:"het publiek",es:"el público",cat:"6.2"},
+  {nl:"de gekte",es:"la manía",cat:"6.2"},
+  {nl:"de eensgezindheid/solidariteit",es:"la solidaridad",cat:"6.2"},
+  {nl:"de prinses",es:"la princesa",cat:"6.2"},
+  {nl:"het hart",es:"el corazón",cat:"6.2"},
+  {nl:"de straat",es:"la calle",cat:"6.2"},
+  {nl:"de hulp",es:"la ayuda",cat:"6.2"},
+  {nl:"verliefd worden",es:"enamorarse",cat:"6.2"},
+  {nl:"het goed kunnen vinden met",es:"llevarse bien con",cat:"6.2"},
+  {nl:"vergeten",es:"olvidar",cat:"6.2"},
+  {nl:"lang over iets doen",es:"tardar",cat:"6.2"},
+  {nl:"de aandacht trekken",es:"llamar la atención",cat:"6.2"},
+  {nl:"geboren worden",es:"nacer",cat:"6.2"},
+  {nl:"de geboorte",es:"el nacimiento",cat:"6.2"},
+  {nl:"snel/vlug",es:"pronto",cat:"6.2"},
+  {nl:"op de eerste plaats",es:"en primer lugar",cat:"6.2"},
+  {nl:"op de tweede plaats",es:"en segundo lugar",cat:"6.2"},
+  {nl:"de kijker",es:"el espectador",cat:"6.3"},
+  {nl:"de leerling/de leerlinge",es:"el alumno / la alumna",cat:"6.3"},
+  {nl:"het internaat",es:"el internado",cat:"6.3"},
+  {nl:"het bos",es:"el bosque",cat:"6.3"},
+  {nl:"het mysterie",es:"el misterio",cat:"6.3"},
+  {nl:"de hoofdrolspeler/hoofdrolspeelster",es:"el/la protagonista",cat:"6.3"},
+  {nl:"de baas/de bazin",es:"el jefe / la jefa",cat:"6.3"},
+  {nl:"de vrije tijd",es:"el ocio",cat:"6.3"},
+  {nl:"de vrije tijd",es:"el tiempo libre",cat:"6.3"},
+  {nl:"de theatervoorstelling",es:"el espectáculo",cat:"6.3"},
+  {nl:"het toegangsbewijs",es:"la entrada",cat:"6.3"},
+  {nl:"het museum",es:"el museo",cat:"6.3"},
+  {nl:"het theater",es:"el teatro",cat:"6.3"},
+  {nl:"het weekend",es:"el fin de semana",cat:"6.3"},
+  {nl:"volgen",es:"seguir (i)",cat:"6.3"},
+  {nl:"stemmen",es:"votar",cat:"6.3"},
+  {nl:"zich registreren",es:"registrarse",cat:"6.3"},
+  {nl:"meedoen",es:"apuntarse",cat:"6.3"},
+  {nl:"ontdekken",es:"descubrir",cat:"6.3"},
+  {nl:"geweldig vinden",es:"encantar",cat:"6.3"},
+  {nl:"wakker worden",es:"despertarse (ie)",cat:"5.1"},
+  {nl:"opstaan",es:"levantarse",cat:"5.1"},
+  {nl:"douchen",es:"ducharse",cat:"5.1"},
+  {nl:"zich vervelen",es:"aburrirse",cat:"5.1"},
+  {nl:"zich vermaken",es:"divertirse (ie)",cat:"5.1"},
+  {nl:"zich aankleden",es:"vestirse (i)",cat:"5.1"},
+  {nl:"aantrekken (kleding)",es:"ponerse",cat:"5.1"},
+  {nl:"heten",es:"llamarse",cat:"5.1"},
+  {nl:"naar bed gaan",es:"acostarse (ue)",cat:"5.1"},
+  {nl:"op hebben in",es:"tener puesto",cat:"5.1"},
+  {nl:"huiswerk maken",es:"hacer los deberes",cat:"5.1"},
+  {nl:"opschieten",es:"darse prisa",cat:"5.1"},
+  {nl:"een hoop",es:"un montón",cat:"5.1"},
+  {nl:"niets uitmaken",es:"dar igual",cat:"5.1"},
+  {nl:"zelfs niet",es:"ni siquiera",cat:"5.1"},
+  {nl:"de kast",es:"el armario",cat:"5.1"},
+  {nl:"het dagelijks leven",es:"la vida diaria",cat:"5.1"},
+  {nl:"de sportschool",es:"el gimnasio",cat:"5.1"},
+  {nl:"de trui",es:"el jersey",cat:"5.1"},
+  {nl:"vervelend",es:"pesado/-a",cat:"5.1"},
+  {nl:"zonnig",es:"soleado/-a",cat:"5.1"},
+  {nl:"verliefd",es:"enamorado/-a",cat:"5.1"},
+  {nl:"jammer genoeg",es:"desafortunadamente",cat:"5.1"},
+  {nl:"ontbijten",es:"desayunar",cat:"5.1"},
+  {nl:"eten ('s avonds)/dineren",es:"cenar",cat:"5.1"},
+  {nl:"aankomen",es:"llegar",cat:"5.1"},
+  {nl:"kletsen",es:"charlar",cat:"5.1"},
+  {nl:"naar school gaan",es:"ir al colegio",cat:"5.1"},
+  {nl:"uitgaan",es:"salir",cat:"5.1"},
+  {nl:"slapen",es:"dormir",cat:"5.1"},
+  {nl:"(leren) kennen",es:"conocer",cat:"5.1"},
+  {nl:"vertellen",es:"contar",cat:"5.1"},
+  {nl:"de uitwisseling",es:"el intercambio",cat:"5.2"},
+  {nl:"de koffer",es:"la maleta",cat:"5.2"},
+  {nl:"het geld",es:"el dinero",cat:"5.2"},
+  {nl:"het bruinbrood",es:"el pan integral",cat:"5.2"},
+  {nl:"de fiets",es:"la bici",cat:"5.2"},
+  {nl:"logeren/verblijven",es:"alojarse",cat:"5.2"},
+  {nl:"uitgeven",es:"gastar",cat:"5.2"},
+  {nl:"missen",es:"echar de menos",cat:"5.2"},
+  {nl:"raden",es:"adivinar",cat:"5.2"},
+  {nl:"vroeg",es:"temprano",cat:"5.2"},
+  {nl:"open",es:"abierto/-a",cat:"5.2"},
+  {nl:"uitgeput",es:"agotado/-a",cat:"5.2"},
+  {nl:"geweldig",es:"estupendo/-a",cat:"5.2"},
+  {nl:"veel beter",es:"mucho mejor",cat:"5.2"},
+  {nl:"meenemen",es:"traer",cat:"5.2"},
+  {nl:"laten zien",es:"mostrar",cat:"5.2"},
+  {nl:"Duits",es:"el alemán",cat:"5.2"},
+  {nl:"aardrijkskunde",es:"la geografía",cat:"5.2"},
+  {nl:"de uitverkoop",es:"las rebajas",cat:"5.3"},
+  {nl:"de kleding",es:"la ropa",cat:"5.3"},
+  {nl:"de wekker",es:"el despertador",cat:"5.3"},
+  {nl:"de trainer",es:"el entrenador",cat:"5.3"},
+  {nl:"het team",es:"el equipo",cat:"5.3"},
+  {nl:"het T-shirt",es:"la camiseta",cat:"5.3"},
+  {nl:"de toets",es:"la prueba",cat:"5.3"},
+  {nl:"het cijfer",es:"la nota",cat:"5.3"},
+  {nl:"de boodschap",es:"el mensaje",cat:"5.3"},
+  {nl:"ruziemaken",es:"pelearse",cat:"5.3"},
+  {nl:"gehoorzamen",es:"obedecer",cat:"5.3"},
+  {nl:"aanbieden",es:"ofrecer",cat:"5.3"},
+  {nl:"herkennen/erkennen",es:"reconocer",cat:"5.3"},
+  {nl:"dankbaar zijn",es:"agradecer",cat:"5.3"},
+  {nl:"verschijnen",es:"aparecer",cat:"5.3"},
+  {nl:"rijden",es:"conducir",cat:"5.3"},
+  {nl:"vertalen",es:"traducir",cat:"5.3"},
+  {nl:"introduceren",es:"introducir",cat:"5.3"},
+  {nl:"produceren",es:"producir",cat:"5.3"},
+  {nl:"delen",es:"compartir",cat:"5.3"},
+  {nl:"verbieden",es:"prohibir",cat:"5.3"},
+  {nl:"beleven",es:"vivir",cat:"5.3"},
+  {nl:"teruggeven",es:"devolver",cat:"5.3"},
+  {nl:"voorstellen",es:"proponer",cat:"5.3"},
+  {nl:"(be)sparen",es:"ahorrar",cat:"5.3"},
+  {nl:"studeren/leren",es:"estudiar",cat:"5.3"},
+  {nl:"helpen",es:"ayudar",cat:"5.3"},
+  {nl:"het oordopje",es:"el tapón de oído",cat:"5.3"},
+  {nl:"de schuld",es:"la deuda",cat:"5.3"},
+  {nl:"de zwemtraining",es:"el curso de natación",cat:"5.3"},
+];
+
+let mode = 'es-nl';
+let filter = 'all';
+let deck = [];
+let idx = 0;
+let playing = false;
+let stopRequested = false;
+let speed = 0.9;
+let esVoice = null;
+let nlVoice = null;
+
+function updateSpeed() {
+  speed = parseFloat(document.getElementById('speed').value);
+  const labels = { '0.6': 'langzaam', '0.7': 'langzaam', '0.8': 'rustig', '0.9': 'normaal', '1.0': 'normaal', '1.1': 'snel', '1.2': 'snel' };
+  document.getElementById('speed-label').textContent = labels[speed.toFixed(1)] || 'normaal';
+}
+
+function loadVoices() {
+  const voices = speechSynthesis.getVoices();
+  esVoice = voices.find(v => v.lang.startsWith('es')) || null;
+  nlVoice = voices.find(v => v.lang.startsWith('nl')) || null;
+  if (!esVoice && !nlVoice && voices.length === 0) {
+    document.getElementById('warning').style.display = 'block';
+  }
+}
+
+window.speechSynthesis.onvoiceschanged = loadVoices;
+loadVoices();
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('btn-es-nl').className = 'mode-btn' + (m === 'es-nl' ? ' active' : '');
+  document.getElementById('btn-nl-es').className = 'mode-btn' + (m === 'nl-es' ? ' active' : '');
+  stopAll();
+  buildDeck();
+  showCard();
+}
+
+function setFilter(f) {
+  filter = f;
+  document.querySelectorAll('.filter-row .chip').forEach(b => {
+    b.className = 'chip' + (b.getAttribute('onclick').includes("'"+f+"'") ? ' active' : '');
+  });
+  stopAll();
+  buildDeck();
+  idx = 0;
+  showCard();
+}
+
+function buildDeck() {
+  if (filter === 'all') deck = [...ALL_WORDS];
+  else deck = ALL_WORDS.filter(w => w.cat === filter);
+}
+
+function showCard() {
+  if (deck.length === 0) return;
+  const card = deck[idx];
+  const first = mode === 'es-nl' ? card.es : card.nl;
+  const second = mode === 'es-nl' ? card.nl : card.es;
+  const firstLang = mode === 'es-nl' ? '🇪🇸 Spaans' : '🇳🇱 Nederlands';
+
+  document.getElementById('card-tag').textContent = card.cat;
+  document.getElementById('card-word').textContent = first;
+  document.getElementById('card-lang').textContent = firstLang;
+  document.getElementById('card-trans').textContent = second;
+  document.getElementById('card-trans').className = 'card-translation';
+  document.getElementById('speaking').textContent = '';
+
+  const total = deck.length;
+  document.getElementById('stat').textContent = 'Kaart ' + (idx+1) + ' van ' + total;
+  document.getElementById('progress').style.width = Math.round(((idx+1)/total)*100) + '%';
+}
+
+function speak(text, lang) {
+  return new Promise(resolve => {
+    speechSynthesis.cancel();
+    const utt = new SpeechSynthesisUtterance(text);
+    utt.lang = lang;
+    utt.rate = speed;
+    if (lang.startsWith('es') && esVoice) utt.voice = esVoice;
+    if (lang.startsWith('nl') && nlVoice) utt.voice = nlVoice;
+    utt.onend = resolve;
+    utt.onerror = resolve;
+    speechSynthesis.speak(utt);
+  });
+}
+
+function pause(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function speakCard(card) {
+  const esText = card.es.replace(/\(.*?\)/g, '').replace(/\/-a/, '').trim();
+  const nlText = card.nl.replace(/\(.*?\)/g, '').trim();
+
+  if (mode === 'es-nl') {
+    document.getElementById('speaking').textContent = '🔊 Spaans...';
+    await speak(esText, 'es-ES');
+    if (stopRequested) return;
+    await pause(900);
+    document.getElementById('card-trans').className = 'card-translation visible';
+    document.getElementById('speaking').textContent = '🔊 Nederlands...';
+    await speak(nlText, 'nl-NL');
+  } else {
+    document.getElementById('speaking').textContent = '🔊 Nederlands...';
+    await speak(nlText, 'nl-NL');
+    if (stopRequested) return;
+    await pause(900);
+    document.getElementById('card-trans').className = 'card-translation visible';
+    document.getElementById('speaking').textContent = '🔊 Spaans...';
+    await speak(esText, 'es-ES');
+  }
+  document.getElementById('speaking').textContent = '';
+}
+
+async function speakCurrent() {
+  if (deck.length === 0) return;
+  showCard();
+  await speakCard(deck[idx]);
+}
+
+async function startAll() {
+  if (playing) return;
+  playing = true;
+  stopRequested = false;
+  document.getElementById('btn-start').disabled = true;
+  document.getElementById('btn-stop').style.display = 'block';
+
+  for (let i = idx; i < deck.length; i++) {
+    if (stopRequested) break;
+    idx = i;
+    showCard();
+    await speakCard(deck[i]);
+    if (stopRequested) break;
+    await pause(1200);
+  }
+
+  playing = false;
+  document.getElementById('btn-start').disabled = false;
+  document.getElementById('btn-stop').style.display = 'none';
+  if (!stopRequested) document.getElementById('speaking').textContent = '✅ Klaar!';
+}
+
+function stopAll() {
+  stopRequested = true;
+  playing = false;
+  speechSynthesis.cancel();
+  document.getElementById('btn-start').disabled = false;
+  document.getElementById('btn-stop').style.display = 'none';
+  document.getElementById('speaking').textContent = '';
+}
+
+function nextCard() {
+  stopAll();
+  if (idx < deck.length - 1) { idx++; showCard(); }
+}
+
+function prevCard() {
+  stopAll();
+  if (idx > 0) { idx--; showCard(); }
+}
+
+buildDeck();
+showCard();
+</script>
+</body>
+</html>
